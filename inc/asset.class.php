@@ -188,7 +188,7 @@ class PluginAuditableassetsAsset extends CommonGLPI
         $defaultKeySign = DBConnection::getDefaultPrimaryKeySignOption();
 
         if (!$DB->tableExists(self::TABLE)) {
-            $DB->doQueryOrDie(
+            $DB->doQuery(
                 "CREATE TABLE `" . self::TABLE . "` (
                     `id` int {$defaultKeySign} NOT NULL AUTO_INCREMENT,
                     `itemtype` varchar(100) NOT NULL,
