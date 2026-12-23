@@ -1,0 +1,33 @@
+# Editor temporary and workspace files
+*.swp
+*.swo
+*.swn
+*~
+.netrwhist
+.vscode/
+.idea/
+
+# Operating system files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local credentials, logs, caches, and temporary files
+.env
+.env.*
+*.log
+*.tmp
+*.cache
+
+# Dependencies and generated archives
+/vendor/
+/node_modules/
+*.zip
+*.tar.gz
+*.tgz
+
+# Database dumps and backups
+*.sql
+*.sql.gz
+*.bak
+*.dump
