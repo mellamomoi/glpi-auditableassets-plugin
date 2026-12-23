@@ -16,7 +16,7 @@ Missing classification records are treated as `NULL`. Consumers such as Delivery
 
 ## Interface
 
-The plugin adds an **Auditoría** tab to GLPI asset forms. Users with update rights on the asset can set its classification; other users can view the current value.
+The plugin adds a **Clasificación de auditoría** selector to the main form of each supported asset. Users with update rights on the asset can set its classification; other users can view the current value.
 
 ## Installation
 

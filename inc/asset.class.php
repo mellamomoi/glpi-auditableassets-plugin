@@ -4,6 +4,9 @@ class PluginAuditableassetsAsset extends CommonGLPI
 {
     public const TABLE = 'glpi_plugin_auditableassets_assets';
 
+    private const INPUT_FIELD = '_plugin_auditableassets_is_auditable';
+    private const VALUE_UNREVIEWED = 'unreviewed';
+
     public static function getSupportedTypes(): array
     {
         global $CFG_GLPI, $DB;
@@ -27,83 +30,89 @@ class PluginAuditableassetsAsset extends CommonGLPI
         return array_values(array_unique($supportedTypes));
     }
 
-    public static function getTypeName($nb = 1)
+    public static function showInItemForm(array $params): void
     {
-        return 'Auditoría';
-    }
-
-    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
-    {
-        if (
-            $item instanceof CommonDBTM
-            && $item->getID() > 0
-            && in_array($item->getType(), self::getSupportedTypes(), true)
-        ) {
-            return self::createTabEntry(self::getTypeName(), 0, null, 'ti ti-shield-check');
+        if (!isset($params['item']) || !($params['item'] instanceof CommonDBTM)) {
+            return;
         }
 
-        return '';
-    }
-
-    public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
-    {
-        if (
-            !($item instanceof CommonDBTM)
-            || $item->getID() <= 0
-            || !in_array($item->getType(), self::getSupportedTypes(), true)
-            || !$item->canViewItem()
-        ) {
-            return false;
-        }
-
-        global $CFG_GLPI;
-
+        $item = $params['item'];
         $itemtype = $item->getType();
+        global $CFG_GLPI;
+        if (
+            !in_array($itemtype, $CFG_GLPI['asset_types'] ?? [], true)
+            || !in_array($itemtype, self::getSupportedTypes(), true)
+        ) {
+            return;
+        }
+
         $itemsId = (int) $item->getID();
-        $isAuditable = self::getValue($itemtype, $itemsId);
-        $selectedValue = $isAuditable === null ? '' : ($isAuditable ? '1' : '0');
-        $canUpdate = $item->canUpdateItem();
-        $pluginPath = Plugin::getPhpDir('auditableassets', false);
-
-        if ($pluginPath === false) {
-            throw new RuntimeException('Auditable Assets plugin directory is unavailable.');
+        if ($itemsId > 0 && !$item->can($itemsId, READ)) {
+            return;
         }
 
-        $action = rtrim((string) ($CFG_GLPI['root_doc'] ?? ''), '/')
-            . '/'
-            . trim($pluginPath, '/')
-            . '/front/asset.php';
+        $isAuditable = $itemsId > 0 ? self::getValue($itemtype, $itemsId) : null;
+        $selectedValue = self::getFormValue($item, $isAuditable);
+        $canEdit = $itemsId > 0
+            ? $item->can($itemsId, UPDATE)
+            : ($item::canCreate() && $item->canCreateItem());
 
-        echo '<div class="card">';
-        echo '<div class="card-header"><h3>Clasificación de auditoría</h3></div>';
-        echo '<div class="card-body">';
-
-        if (!$canUpdate) {
-            echo '<p><strong>Activo auditable:</strong> '
-                . self::getValueLabel($isAuditable)
-                . '</p>';
-            echo '<p class="text-muted">No tienes permisos para modificar esta clasificación.</p>';
-            echo '</div></div>';
-            return true;
+        if (!$canEdit) {
+            echo '<div class="mb-3">';
+            echo '<span class="form-label d-block">Clasificación de auditoría</span>';
+            echo '<span>' . htmlescape(self::getValueLabel($isAuditable)) . '</span>';
+            echo '</div>';
+            return;
         }
 
-        echo '<form method="post" action="' . htmlescape($action) . '">';
-        echo Html::hidden('itemtype', ['value' => $itemtype]);
-        echo Html::hidden('items_id', ['value' => $itemsId]);
-        echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
         echo '<div class="mb-3">';
-        echo '<label class="form-label" for="is_auditable">¿Es propiedad de la empresa?</label>';
-        echo '<select class="form-select" id="is_auditable" name="is_auditable">';
-        echo '<option value=""' . ($selectedValue === '' ? ' selected' : '') . '>Sin revisar</option>';
-        echo '<option value="1"' . ($selectedValue === '1' ? ' selected' : '') . '>Sí, es auditable</option>';
-        echo '<option value="0"' . ($selectedValue === '0' ? ' selected' : '') . '>No, es personal o no auditable</option>';
-        echo '</select>';
+        $rand = mt_rand();
+        $fieldId = Html::cleanId('dropdown_' . self::INPUT_FIELD . $rand);
+        echo '<label class="form-label" for="' . htmlescape($fieldId) . '">Clasificación de auditoría</label>';
+        Dropdown::showFromArray(
+            self::INPUT_FIELD,
+            [
+                self::VALUE_UNREVIEWED => 'Sin revisar',
+                '1'                   => 'Sí, es auditable',
+                '0'                   => 'No, es personal o no auditable',
+            ],
+            [
+                'value'      => $selectedValue,
+                'rand'       => $rand,
+                'aria_label' => 'Clasificación de auditoría',
+            ]
+        );
         echo '</div>';
-        echo Html::submit('Guardar clasificación', ['name' => 'save', 'class' => 'btn btn-primary']);
-        echo '</form>';
-        echo '</div></div>';
+    }
 
-        return true;
+    public static function validateItemAdd(CommonDBTM $item): void
+    {
+        if (!array_key_exists(self::INPUT_FIELD, $item->input)) {
+            return;
+        }
+
+        self::parseInputValue($item);
+        if (!$item::canCreate() || !$item->canCreateItem()) {
+            throw new AccessDeniedHttpException('No tienes permisos para clasificar este activo.');
+        }
+    }
+
+    public static function saveItemAdd(CommonDBTM $item): void
+    {
+        self::saveInputValue($item);
+    }
+
+    public static function saveItemUpdate(CommonDBTM $item): void
+    {
+        if (!array_key_exists(self::INPUT_FIELD, $item->input)) {
+            return;
+        }
+
+        if (!$item->can((int) $item->getID(), UPDATE)) {
+            throw new AccessDeniedHttpException('No tienes permisos para modificar esta clasificación.');
+        }
+
+        self::saveInputValue($item);
     }
 
     public static function getValue(string $itemtype, int $itemsId): ?bool
@@ -244,5 +253,57 @@ class PluginAuditableassetsAsset extends CommonGLPI
         }
 
         return $value ? 'Sí, es auditable' : 'No, es personal o no auditable';
+    }
+
+    private static function getFormValue(CommonDBTM $item, ?bool $currentValue): string
+    {
+        if (array_key_exists(self::INPUT_FIELD, $item->input)) {
+            $value = $item->input[self::INPUT_FIELD];
+            if (
+                (is_string($value) || is_int($value))
+                && in_array((string) $value, [self::VALUE_UNREVIEWED, '0', '1'], true)
+            ) {
+                return (string) $value;
+            }
+        }
+
+        if ($currentValue === null) {
+            return self::VALUE_UNREVIEWED;
+        }
+
+        return $currentValue ? '1' : '0';
+    }
+
+    private static function parseInputValue(CommonDBTM $item): ?bool
+    {
+        $value = $item->input[self::INPUT_FIELD];
+        if (
+            (!is_string($value) && !is_int($value))
+            || !in_array((string) $value, [self::VALUE_UNREVIEWED, '0', '1'], true)
+        ) {
+            throw new BadRequestHttpException('Valor de clasificación de auditoría no válido.');
+        }
+
+        if ((string) $value === self::VALUE_UNREVIEWED) {
+            return null;
+        }
+
+        return (string) $value === '1';
+    }
+
+    private static function saveInputValue(CommonDBTM $item): void
+    {
+        if (!array_key_exists(self::INPUT_FIELD, $item->input)) {
+            return;
+        }
+
+        $itemsId = (int) $item->getID();
+        if ($itemsId <= 0) {
+            throw new RuntimeException('No se pudo determinar el ID del activo para guardar su clasificación.');
+        }
+
+        if (!self::saveValue($item->getType(), $itemsId, self::parseInputValue($item))) {
+            throw new RuntimeException('No se pudo guardar la clasificación del activo.');
+        }
     }
 }

@@ -15,18 +15,30 @@ function plugin_init_auditableassets(): void
     global $PLUGIN_HOOKS;
 
     $PLUGIN_HOOKS['csrf_compliant']['auditableassets'] = true;
+    $PLUGIN_HOOKS[Hooks::PRE_ITEM_FORM]['auditableassets'] = [
+        PluginAuditableassetsAsset::class,
+        'showInItemForm',
+    ];
 
     $assetTypes = PluginAuditableassetsAsset::getSupportedTypes();
     if ($assetTypes === []) {
         return;
     }
 
-    Plugin::registerClass(
-        PluginAuditableassetsAsset::class,
-        ['addtabon' => $assetTypes]
+    $PLUGIN_HOOKS[Hooks::PRE_ITEM_ADD]['auditableassets'] = array_fill_keys(
+        $assetTypes,
+        [PluginAuditableassetsAsset::class, 'validateItemAdd']
+    );
+    $PLUGIN_HOOKS[Hooks::ITEM_ADD]['auditableassets'] = array_fill_keys(
+        $assetTypes,
+        [PluginAuditableassetsAsset::class, 'saveItemAdd']
+    );
+    $PLUGIN_HOOKS[Hooks::PRE_ITEM_UPDATE]['auditableassets'] = array_fill_keys(
+        $assetTypes,
+        [PluginAuditableassetsAsset::class, 'saveItemUpdate']
     );
 
-    $PLUGIN_HOOKS['item_purge']['auditableassets'] = array_fill_keys(
+    $PLUGIN_HOOKS[Hooks::ITEM_PURGE]['auditableassets'] = array_fill_keys(
         $assetTypes,
         [PluginAuditableassetsAsset::class, 'purgeItem']
     );
