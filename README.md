@@ -16,7 +16,7 @@ Missing classification records are treated as `NULL`. Consumers such as Delivery
 
 ## Interface
 
-The plugin adds a **Clasificación de auditoría** selector to the main form of each supported asset. Users with update rights on the asset can set its classification; other users can view the current value.
+The plugin adds a centered **Clasificación de auditoría** selector to the main form of each supported asset. While an asset has no saved classification, a red warning asks users to indicate whether it belongs to the company. The warning disappears after either classification is saved. Users with update rights on the asset can set its classification; other users can view the current value.
 
 ## Installation
 

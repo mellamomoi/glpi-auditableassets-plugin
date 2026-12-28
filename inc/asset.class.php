@@ -57,18 +57,24 @@ class PluginAuditableassetsAsset extends CommonGLPI
             ? $item->can($itemsId, UPDATE)
             : ($item::canCreate() && $item->canCreateItem());
 
+        echo '<div class="mb-3 text-center">';
+        if ($isAuditable === null) {
+            echo '<div class="alert alert-danger d-inline-block text-start" role="alert">';
+            echo 'Por favor, indique si este activo pertenece a la empresa o no. GLPI no reconoce este activo hasta que se registre su clasificación.';
+            echo '</div>';
+        }
+
         if (!$canEdit) {
-            echo '<div class="mb-3">';
             echo '<span class="form-label d-block">Clasificación de auditoría</span>';
             echo '<span>' . htmlescape(self::getValueLabel($isAuditable)) . '</span>';
             echo '</div>';
             return;
         }
 
-        echo '<div class="mb-3">';
         $rand = mt_rand();
         $fieldId = Html::cleanId('dropdown_' . self::INPUT_FIELD . $rand);
         echo '<label class="form-label" for="' . htmlescape($fieldId) . '">Clasificación de auditoría</label>';
+        echo '<div class="d-flex justify-content-center">';
         Dropdown::showFromArray(
             self::INPUT_FIELD,
             [
@@ -82,6 +88,7 @@ class PluginAuditableassetsAsset extends CommonGLPI
                 'aria_label' => 'Clasificación de auditoría',
             ]
         );
+        echo '</div>';
         echo '</div>';
     }
 
