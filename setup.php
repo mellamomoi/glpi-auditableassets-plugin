@@ -6,7 +6,7 @@ if (!defined('GLPI_ROOT')) {
     die("Sorry. You can't access this file directly");
 }
 
-define('PLUGIN_AUDITABLEASSETS_VERSION', '0.1.0');
+define('PLUGIN_AUDITABLEASSETS_VERSION', '1.0.0');
 define('PLUGIN_AUDITABLEASSETS_MIN_GLPI', '12.0.0');
 define('PLUGIN_AUDITABLEASSETS_MAX_GLPI', '12.99.99');
 

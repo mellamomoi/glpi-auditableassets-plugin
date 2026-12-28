@@ -2,6 +2,8 @@
 
 Plugin para GLPI 12 que permite clasificar los activos como propiedad auditable de la empresa, no auditable/personal o pendiente de revisión.
 
+**Versión:** 1.0.0
+
 **Repositorio:** [glpi-auditableassets-plugin](https://github.com/mellamomoi/glpi-auditableassets-plugin)
 
 ## Clasificación
