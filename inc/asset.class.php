@@ -60,14 +60,28 @@ class PluginAuditableassetsAsset extends CommonGLPI
                 throw new UnexpectedValueException('Invalid asset table name.');
             }
 
-            $query = 'SELECT asset.*'
-                . ' FROM `' . $table . '` AS asset'
-                . ' LEFT JOIN `' . self::TABLE . '` AS classification'
-                . ' ON classification.`itemtype` = \'' . $DB->escape($itemtype) . '\''
-                . ' AND classification.`items_id` = asset.`id`'
-                . ' WHERE classification.`is_auditable` IS NULL';
+            $query = $DB->request([
+                'SELECT' => [$table => '*'],
+                'FROM'   => $table,
+                'LEFT JOIN' => [
+                    self::TABLE => [
+                        'ON' => [
+                            $table        => 'id',
+                            self::TABLE   => 'items_id',
+                            [
+                                'AND' => [
+                                    self::TABLE . '.itemtype' => $itemtype,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'WHERE' => [
+                    self::TABLE . '.is_auditable' => null,
+                ],
+            ]);
 
-            foreach ($DB->request($query) as $row) {
+            foreach ($query as $row) {
                 $asset = new $itemtype();
                 $asset->fields = $row;
                 $itemsId = $asset->getID();
