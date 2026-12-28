@@ -1,25 +1,32 @@
-# Auditable Assets
+# Activos auditables (Auditable Assets)
 
-GLPI 12 plugin to classify asset records as auditable, non-auditable, or not yet reviewed.
+Plugin para GLPI 12 que permite clasificar los activos como propiedad auditable de la empresa, no auditable/personal o pendiente de revisión.
 
-## Data model
+**Repositorio:** [glpi-auditableassets-plugin](https://github.com/mellamomoi/glpi-auditableassets-plugin)
 
-The plugin stores the classification in its own table, `glpi_plugin_auditableassets_assets`, keyed by asset type and ID. It does not add columns to GLPI's core asset tables.
+## Clasificación
 
-`is_auditable` is nullable:
+El plugin guarda la clasificación en su propia tabla, `glpi_plugin_auditableassets_assets`, identificando cada registro por tipo e ID del activo. No agrega columnas a las tablas principales de GLPI.
 
-- `NULL`: not reviewed yet
-- `1`: auditable company asset
-- `0`: non-auditable or personal asset
+El campo `is_auditable` admite estos valores:
 
-Missing classification records are treated as `NULL`. Consumers such as Delivery Notes should include only assets explicitly marked `1`.
+- `NULL`: el activo aún no se ha revisado o no tiene clasificación.
+- `1`: activo auditable perteneciente a la empresa.
+- `0`: activo no auditable o personal.
 
-## Interface
+Los consumidores, como Delivery Notes, deben incluir únicamente los activos marcados explícitamente con `1`.
 
-The plugin adds a centered **Clasificación de auditoría** selector to the main form of each supported asset. While an asset has no saved classification, a red warning asks users to indicate whether it belongs to the company. The warning disappears after either classification is saved. Users with update rights on the asset can set its classification; other users can view the current value.
+## Uso
 
-## Installation
+- Agrega el selector **Clasificación de auditoría** centrado en el formulario principal de cada activo compatible.
+- Mientras no haya una clasificación guardada, muestra una advertencia roja para indicar si el activo pertenece a la empresa.
+- La advertencia desaparece después de guardar cualquiera de las dos clasificaciones.
+- Los usuarios con permisos de actualización pueden cambiar la clasificación; los demás solo pueden verla.
 
-Copy this directory into GLPI's `plugins` directory, install **Auditable Assets** under **Setup > Plugins**, and activate it.
+## Instalación
 
-Uninstalling the plugin removes its classification table and stored values.
+1. Copia la carpeta `auditableassets` al directorio `plugins` de GLPI.
+2. En GLPI, abre **Configuración > Complementos**.
+3. Instala y activa **Auditable Assets**.
+
+Al desinstalar el plugin se elimina su tabla de clasificaciones y los valores almacenados.
