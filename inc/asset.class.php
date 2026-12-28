@@ -7,6 +7,20 @@ class PluginAuditableassetsAsset extends CommonGLPI
     private const INPUT_FIELD = '_plugin_auditableassets_is_auditable';
     private const VALUE_UNREVIEWED = 'unreviewed';
 
+    public static function getTypeName($nb = 0): string
+    {
+        return 'Pendientes de clasificación';
+    }
+
+    public static function getMenuContent(): array
+    {
+        return [
+            'title' => self::getMenuName(),
+            'page'  => '/plugins/auditableassets/front/pending.php',
+            'icon'  => 'ti ti-list-check',
+        ];
+    }
+
     public static function getSupportedTypes(): array
     {
         global $CFG_GLPI, $DB;
@@ -28,6 +42,62 @@ class PluginAuditableassetsAsset extends CommonGLPI
         }
 
         return array_values(array_unique($supportedTypes));
+    }
+
+    /**
+     * @return list<array{itemtype: string, type_name: string, id: int, name: string, url: string}>
+     */
+    public static function getPendingAssets(): array
+    {
+        global $DB;
+
+        self::assertTableExists();
+        $pendingAssets = [];
+
+        foreach (self::getSupportedTypes() as $itemtype) {
+            $table = $itemtype::getTable();
+            if (!preg_match('/\A[a-zA-Z0-9_]+\z/', $table)) {
+                throw new UnexpectedValueException('Invalid asset table name.');
+            }
+
+            $query = 'SELECT asset.*'
+                . ' FROM `' . $table . '` AS asset'
+                . ' LEFT JOIN `' . self::TABLE . '` AS classification'
+                . ' ON classification.`itemtype` = \'' . $DB->escape($itemtype) . '\''
+                . ' AND classification.`items_id` = asset.`id`'
+                . ' WHERE classification.`is_auditable` IS NULL';
+
+            foreach ($DB->request($query) as $row) {
+                $asset = new $itemtype();
+                $asset->fields = $row;
+                $itemsId = $asset->getID();
+                if (!$asset->can($itemsId, READ)) {
+                    continue;
+                }
+
+                if (self::isDeletedOrTemplate($asset)) {
+                    continue;
+                }
+
+                $name = $asset->getField('name');
+                $pendingAssets[] = [
+                    'itemtype'  => $itemtype,
+                    'type_name' => $itemtype::getTypeName(1),
+                    'id'        => $itemsId,
+                    'name'      => is_string($name) && $name !== ''
+                        ? $name
+                        : $itemtype::getTypeName(1) . ' #' . $itemsId,
+                    'url'       => $itemtype::getFormURLWithID($itemsId),
+                ];
+            }
+        }
+
+        usort(
+            $pendingAssets,
+            static fn(array $a, array $b): int => strnatcasecmp($a['type_name'] . $a['name'], $b['type_name'] . $b['name'])
+        );
+
+        return $pendingAssets;
     }
 
     public static function showInItemForm(array $params): void
@@ -251,6 +321,18 @@ class PluginAuditableassetsAsset extends CommonGLPI
         if (!$DB->tableExists(self::TABLE)) {
             throw new RuntimeException('Auditable Assets table is not installed.');
         }
+    }
+
+    private static function isDeletedOrTemplate(CommonDBTM $item): bool
+    {
+        foreach (['is_deleted', 'is_template'] as $field) {
+            $value = $item->getField($field);
+            if ($value !== NOT_AVAILABLE && (int) $value === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function getValueLabel(?bool $value): string
