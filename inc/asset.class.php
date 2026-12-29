@@ -6,10 +6,17 @@ class PluginAuditableassetsAsset extends CommonGLPI
 
     private const INPUT_FIELD = '_plugin_auditableassets_is_auditable';
     private const VALUE_UNREVIEWED = 'unreviewed';
+    private const QUALITY_TEXT_FIELDS = [
+        'name'   => 'Nombre',
+        'serial' => 'Número de serie',
+    ];
+    private const QUALITY_ID_FIELDS = [
+        'manufacturers_id' => 'Fabricante',
+    ];
 
     public static function getTypeName($nb = 0): string
     {
-        return 'Pendientes de clasificación';
+        return 'Calidad de activos';
     }
 
     public static function getMenuContent(): array
@@ -45,14 +52,22 @@ class PluginAuditableassetsAsset extends CommonGLPI
     }
 
     /**
-     * @return list<array{itemtype: string, type_name: string, id: int, name: string, url: string}>
+     * @return array{
+     *     pending: list<array{itemtype: string, type_name: string, id: int, name: string, url: string}>,
+     *     unassigned: list<array{itemtype: string, type_name: string, id: int, name: string, url: string}>,
+     *     incomplete: list<array{itemtype: string, type_name: string, id: int, name: string, url: string, missing_fields: list<string>}>
+     * }
      */
-    public static function getPendingAssets(): array
+    public static function getQualityOverview(): array
     {
         global $DB;
 
         self::assertTableExists();
-        $pendingAssets = [];
+        $overview = [
+            'pending'    => [],
+            'unassigned' => [],
+            'incomplete' => [],
+        ];
 
         foreach (self::getSupportedTypes() as $itemtype) {
             $table = $itemtype::getTable();
@@ -60,8 +75,42 @@ class PluginAuditableassetsAsset extends CommonGLPI
                 throw new UnexpectedValueException('Invalid asset table name.');
             }
 
+            $conditions = [
+                [self::TABLE . '.is_auditable' => null],
+            ];
+            $hasAssignedUser = $DB->fieldExists($table, 'users_id');
+            if ($hasAssignedUser) {
+                $conditions[] = [$table . '.users_id' => 0];
+                $conditions[] = [$table . '.users_id' => null];
+            }
+
+            $qualityFields = [];
+            $qualityIdFields = [];
+            foreach (self::QUALITY_TEXT_FIELDS as $field => $label) {
+                if ($DB->fieldExists($table, $field)) {
+                    $qualityFields[$field] = $label;
+                    $conditions[] = [$table . '.' . $field => ''];
+                    $conditions[] = [$table . '.' . $field => null];
+                }
+            }
+            foreach (self::QUALITY_ID_FIELDS as $field => $label) {
+                if ($DB->fieldExists($table, $field)) {
+                    $qualityFields[$field] = $label;
+                    $qualityIdFields[$field] = true;
+                    $conditions[] = [$table . '.' . $field => 0];
+                    $conditions[] = [$table . '.' . $field => null];
+                }
+            }
+            $modelField = getForeignKeyFieldForItemType($itemtype . 'Model');
+            if (is_string($modelField) && $modelField !== '' && $DB->fieldExists($table, $modelField)) {
+                $qualityFields[$modelField] = 'Modelo';
+                $qualityIdFields[$modelField] = true;
+                $conditions[] = [$table . '.' . $modelField => 0];
+                $conditions[] = [$table . '.' . $modelField => null];
+            }
+
             $query = $DB->request([
-                'SELECT' => [$table => '*'],
+                'SELECT' => [$table . '.*', self::TABLE . '.is_auditable'],
                 'FROM'   => $table,
                 'LEFT JOIN' => [
                     self::TABLE => [
@@ -76,9 +125,7 @@ class PluginAuditableassetsAsset extends CommonGLPI
                         ],
                     ],
                 ],
-                'WHERE' => [
-                    self::TABLE . '.is_auditable' => null,
-                ],
+                'WHERE' => ['OR' => $conditions],
             ]);
 
             foreach ($query as $row) {
@@ -94,7 +141,7 @@ class PluginAuditableassetsAsset extends CommonGLPI
                 }
 
                 $name = $asset->getField('name');
-                $pendingAssets[] = [
+                $entry = [
                     'itemtype'  => $itemtype,
                     'type_name' => $itemtype::getTypeName(1),
                     'id'        => $itemsId,
@@ -103,15 +150,52 @@ class PluginAuditableassetsAsset extends CommonGLPI
                         : $itemtype::getTypeName(1) . ' #' . $itemsId,
                     'url'       => $itemtype::getFormURLWithID($itemsId),
                 ];
+
+                if ($row['is_auditable'] === null) {
+                    $overview['pending'][] = $entry;
+                }
+
+                if ($hasAssignedUser) {
+                    $userId = $asset->getField('users_id');
+                    if ($userId !== NOT_AVAILABLE && ($userId === null || (int) $userId === 0)) {
+                        $overview['unassigned'][] = $entry;
+                    }
+                }
+
+                $missingFields = [];
+                foreach ($qualityFields as $field => $label) {
+                    $value = $asset->getField($field);
+                    if (
+                        $value !== NOT_AVAILABLE
+                        && self::isMissingQualityValue($value, isset($qualityIdFields[$field]))
+                    ) {
+                        $missingFields[] = $label;
+                    }
+                }
+                if ($missingFields !== []) {
+                    $entry['missing_fields'] = $missingFields;
+                    $overview['incomplete'][] = $entry;
+                }
             }
         }
 
-        usort(
-            $pendingAssets,
-            static fn(array $a, array $b): int => strnatcasecmp($a['type_name'] . $a['name'], $b['type_name'] . $b['name'])
-        );
+        foreach ($overview as &$assets) {
+            usort(
+                $assets,
+                static fn(array $a, array $b): int => strnatcasecmp($a['type_name'] . $a['name'], $b['type_name'] . $b['name'])
+            );
+        }
+        unset($assets);
 
-        return $pendingAssets;
+        return $overview;
+    }
+
+    /**
+     * @return list<array{itemtype: string, type_name: string, id: int, name: string, url: string}>
+     */
+    public static function getPendingAssets(): array
+    {
+        return self::getQualityOverview()['pending'];
     }
 
     public static function showInItemForm(array $params): void
@@ -347,6 +431,19 @@ class PluginAuditableassetsAsset extends CommonGLPI
         }
 
         return false;
+    }
+
+    private static function isMissingQualityValue($value, bool $isId): bool
+    {
+        if ($value === null) {
+            return true;
+        }
+
+        if ($isId) {
+            return (int) $value === 0;
+        }
+
+        return (string) $value === '';
     }
 
     private static function getValueLabel(?bool $value): string
