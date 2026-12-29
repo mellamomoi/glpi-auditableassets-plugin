@@ -6,17 +6,22 @@ if (!defined('GLPI_ROOT')) {
     die("Sorry. You can't access this file directly");
 }
 
-define('PLUGIN_AUDITABLEASSETS_VERSION', '1.0.0');
+define('PLUGIN_AUDITABLEASSETS_VERSION', '1.1.0');
 define('PLUGIN_AUDITABLEASSETS_MIN_GLPI', '12.0.0');
 define('PLUGIN_AUDITABLEASSETS_MAX_GLPI', '12.99.99');
 
 require_once __DIR__ . '/inc/asset.class.php';
+require_once __DIR__ . '/inc/notificationtargetasset.class.php';
 
 function plugin_init_auditableassets(): void
 {
     global $PLUGIN_HOOKS;
 
     $PLUGIN_HOOKS['csrf_compliant']['auditableassets'] = true;
+    Plugin::registerClass(PluginAuditableassetsAsset::class, [
+        'notificationtemplates_types' => true,
+    ]);
+
     $PLUGIN_HOOKS[Hooks::MENU_TOADD]['auditableassets'] = [
         'assets' => PluginAuditableassetsAsset::class,
     ];

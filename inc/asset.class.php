@@ -4,6 +4,8 @@ class PluginAuditableassetsAsset extends CommonGLPI
 {
     public const TABLE = 'glpi_plugin_auditableassets_assets';
 
+    public const REMINDER_EVENT = 'pending_assets_reminder';
+    private const REMINDER_TASK = 'PendingReminder';
     private const INPUT_FIELD = '_plugin_auditableassets_is_auditable';
     private const VALUE_UNREVIEWED = 'unreviewed';
     private const QUALITY_TEXT_FIELDS = [
@@ -196,6 +198,100 @@ class PluginAuditableassetsAsset extends CommonGLPI
     public static function getPendingAssets(): array
     {
         return self::getQualityOverview()['pending'];
+    }
+
+    public static function getPendingAssetCount(): int
+    {
+        global $DB;
+
+        self::assertTableExists();
+        $count = 0;
+
+        foreach (self::getSupportedTypes() as $itemtype) {
+            $table = $itemtype::getTable();
+            if (!preg_match('/\A[a-zA-Z0-9_]+\z/', $table)) {
+                throw new UnexpectedValueException('Invalid asset table name.');
+            }
+
+            $where = [
+                self::TABLE . '.is_auditable' => null,
+            ];
+            foreach (['is_deleted', 'is_template'] as $field) {
+                if ($DB->fieldExists($table, $field)) {
+                    $where[$table . '.' . $field] = 0;
+                }
+            }
+
+            $query = $DB->request([
+                'SELECT' => [
+                    new \Glpi\Database\QueryExpression('COUNT(' . $table . '.id) AS pending_count'),
+                ],
+                'FROM' => $table,
+                'LEFT JOIN' => [
+                    self::TABLE => [
+                        'ON' => [
+                            $table      => 'id',
+                            self::TABLE => 'items_id',
+                            [
+                                'AND' => [
+                                    self::TABLE . '.itemtype' => $itemtype,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'WHERE' => $where,
+            ]);
+
+            foreach ($query as $row) {
+                $count += (int) $row['pending_count'];
+            }
+        }
+
+        return $count;
+    }
+
+    public static function cronPendingReminder(CronTask $task): int
+    {
+        global $CFG_GLPI;
+
+        $pendingCount = self::getPendingAssetCount();
+        if ($pendingCount === 0) {
+            $task->log('No hay activos pendientes de clasificación.');
+            return 0;
+        }
+
+        if (
+            empty($CFG_GLPI['use_notifications'])
+            || !Notification_NotificationTemplate::hasActiveMode()
+        ) {
+            $task->log('Las notificaciones por correo de GLPI no están activas.');
+            return 0;
+        }
+
+        $hasActiveNotification = false;
+        foreach (
+            Notification::getNotificationsByEventAndType(self::REMINDER_EVENT, self::class, 0) as $_notification
+        ) {
+            $hasActiveNotification = true;
+            break;
+        }
+        if (!$hasActiveNotification) {
+            $task->log('No hay una notificación activa configurada para los activos pendientes.');
+            return 0;
+        }
+
+        if (!NotificationEvent::raiseEvent(self::REMINDER_EVENT, new self(), [
+            'entities_id'   => 0,
+            'pending_count' => $pendingCount,
+        ])) {
+            $task->log('GLPI no pudo procesar la notificación de activos pendientes.');
+            return 0;
+        }
+
+        $task->addVolume(1);
+        $task->log(sprintf('Se generó el recordatorio para %d activos pendientes.', $pendingCount));
+        return 1;
     }
 
     public static function showInItemForm(array $params): void
@@ -393,6 +489,22 @@ class PluginAuditableassetsAsset extends CommonGLPI
         );
         $migration->addKey(self::TABLE, ['itemtype', 'items_id'], 'unicity', 'UNIQUE');
         $migration->migrationOneTable(self::TABLE);
+
+        $cronTask = new CronTask();
+        if (
+            !$cronTask->getFromDBbyName(self::class, self::REMINDER_TASK)
+            && !CronTask::register(
+                self::class,
+                self::REMINDER_TASK,
+                WEEK_TIMESTAMP,
+                [
+                    'state'   => CronTask::STATE_WAITING,
+                    'comment' => 'Envía un recordatorio semanal de activos pendientes de clasificación.',
+                ]
+            )
+        ) {
+            return false;
+        }
 
         return true;
     }
