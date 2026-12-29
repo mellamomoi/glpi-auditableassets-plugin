@@ -5,6 +5,10 @@ require_once dirname(__DIR__) . '/inc/asset.class.php';
 
 $qualityOverview = PluginAuditableassetsAsset::getQualityOverview();
 $title = 'Calidad de activos';
+$category = $_GET['category'] ?? 'all';
+if (!is_string($category) || !in_array($category, ['all', 'pending', 'unassigned', 'incomplete'], true)) {
+    throw new BadRequestHttpException('Filtro de calidad no válido.');
+}
 
 Html::header($title, '', 'assets', PluginAuditableassetsAsset::class);
 
@@ -12,19 +16,37 @@ echo '<div class="container-fluid">';
 echo '<h1>' . htmlescape($title) . '</h1>';
 echo '<p class="text-secondary">Un activo puede aparecer en más de una categoría; cada indicador cuenta un problema distinto.</p>';
 
-$metrics = [
-    'Pendientes de clasificación' => $qualityOverview['pending'],
-    'Sin usuario asignado'        => $qualityOverview['unassigned'],
-    'Datos incompletos'           => $qualityOverview['incomplete'],
+$categories = [
+    'pending' => [
+        'label'             => 'Pendientes de clasificación',
+        'assets'            => $qualityOverview['pending'],
+        'show_missing_data' => false,
+    ],
+    'unassigned' => [
+        'label'             => 'Sin usuario asignado',
+        'assets'            => $qualityOverview['unassigned'],
+        'show_missing_data' => false,
+    ],
+    'incomplete' => [
+        'label'             => 'Datos incompletos',
+        'assets'            => $qualityOverview['incomplete'],
+        'show_missing_data' => true,
+    ],
 ];
 
 echo '<div class="row row-cards mb-4">';
-foreach ($metrics as $label => $assets) {
+foreach ($categories as $key => $details) {
+    $isActive = $category === $key;
     echo '<div class="col-sm-6 col-xl-4">';
-    echo '<div class="card"><div class="card-body">';
-    echo '<div class="subheader">' . htmlescape($label) . '</div>';
-    echo '<div class="h1 mb-0">' . count($assets) . '</div>';
-    echo '</div></div></div>';
+    echo '<a class="d-block h-100 text-reset text-decoration-none" href="?category=' . htmlescape($key) . '"';
+    if ($isActive) {
+        echo ' aria-current="page"';
+    }
+    echo '>';
+    echo '<div class="card h-100' . ($isActive ? ' border-primary' : '') . '"><div class="card-body">';
+    echo '<div class="subheader">' . htmlescape($details['label']) . '</div>';
+    echo '<div class="h1 mb-0">' . count($details['assets']) . '</div>';
+    echo '</div></div></a></div>';
 }
 echo '</div>';
 
@@ -64,9 +86,16 @@ $renderAssetTable = static function (string $heading, array $assets, bool $showM
     echo '</tbody></table></div></section>';
 };
 
-$renderAssetTable('Pendientes de clasificación', $qualityOverview['pending']);
-$renderAssetTable('Sin usuario asignado', $qualityOverview['unassigned']);
-$renderAssetTable('Datos incompletos', $qualityOverview['incomplete'], true);
+if ($category !== 'all') {
+    echo '<p><a class="btn btn-outline-secondary mb-3" href="?category=all">Mostrar todas las categorías</a></p>';
+}
+
+$visibleCategories = $category === 'all'
+    ? $categories
+    : [$category => $categories[$category]];
+foreach ($visibleCategories as $details) {
+    $renderAssetTable($details['label'], $details['assets'], $details['show_missing_data']);
+}
 
 echo '</div>';
 Html::footer();

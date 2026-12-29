@@ -24,7 +24,7 @@ Los consumidores, como Delivery Notes, deben incluir únicamente los activos mar
 - Mientras no haya una clasificación guardada, muestra una advertencia roja para indicar si el activo pertenece a la empresa.
 - La advertencia desaparece después de guardar cualquiera de las dos clasificaciones.
 - Los usuarios con permisos de actualización pueden cambiar la clasificación; los demás solo pueden verla.
-- Agrega **Calidad de activos** al menú **Activos**. El panel muestra los activos pendientes de clasificación, sin usuario asignado y con datos incompletos. Para cada tipo de activo revisa los campos disponibles entre nombre, número de serie, fabricante y modelo; cada nombre abre la ficha del activo.
+- Agrega **Calidad de activos** al menú **Activos**. El panel muestra los activos pendientes de clasificación, sin usuario asignado y con datos incompletos. Al seleccionar una tarjeta, la lista se filtra por esa categoría; cada nombre abre la ficha del activo. Para cada tipo de activo revisa los campos disponibles entre nombre, número de serie, fabricante y modelo.
 
 ## Instalación
 
