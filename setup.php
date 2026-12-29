@@ -20,6 +20,7 @@ function plugin_init_auditableassets(): void
     $PLUGIN_HOOKS[Hooks::MENU_TOADD]['auditableassets'] = [
         'assets' => PluginAuditableassetsAsset::class,
     ];
+    $PLUGIN_HOOKS[Hooks::ADD_CSS]['auditableassets'][] = 'css/auditableassets.css';
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_FORM]['auditableassets'] = [
         PluginAuditableassetsAsset::class,
         'showInItemForm',

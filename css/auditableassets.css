@@ -1,0 +1,15 @@
+.auditableassets-unreviewed-alert {
+    border: 1px solid var(--tblr-danger);
+    border-left-width: 5px;
+    box-shadow: 0 0 10px rgb(var(--tblr-danger-rgb), 0.22);
+    font-weight: 600;
+}
+
+html[data-glpi-theme-dark="1"] .auditableassets-unreviewed-alert {
+    background-color: rgb(var(--tblr-danger-rgb), 0.22);
+    border-color: rgb(var(--tblr-danger-rgb), 0.85);
+    color: #fff;
+    box-shadow:
+        0 0 0 1px rgb(var(--tblr-danger-rgb), 0.55),
+        0 0 14px rgb(var(--tblr-danger-rgb), 0.35);
+}

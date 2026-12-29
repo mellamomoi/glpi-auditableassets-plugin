@@ -143,7 +143,7 @@ class PluginAuditableassetsAsset extends CommonGLPI
 
         echo '<div class="mb-3 text-center">';
         if ($isAuditable === null) {
-            echo '<div class="alert alert-danger d-inline-block text-start" role="alert">';
+            echo '<div class="alert alert-danger d-inline-block text-start auditableassets-unreviewed-alert" role="alert">';
             echo 'Por favor, indique si este activo pertenece a la empresa o no. GLPI no reconoce este activo hasta que se registre su clasificación.';
             echo '</div>';
         }
