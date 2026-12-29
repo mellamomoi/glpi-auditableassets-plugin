@@ -46,6 +46,7 @@ foreach ($categories as $key => $details) {
     echo '<div class="card h-100' . ($isActive ? ' border-primary' : '') . '"><div class="card-body">';
     echo '<div class="subheader">' . htmlescape($details['label']) . '</div>';
     echo '<div class="h1 mb-0">' . count($details['assets']) . '</div>';
+    echo '<span class="btn btn-outline-primary mt-3">Filtrar resultados</span>';
     echo '</div></div></a></div>';
 }
 echo '</div>';
