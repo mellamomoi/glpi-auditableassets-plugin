@@ -6,10 +6,12 @@
 }
 
 html[data-glpi-theme-dark="1"] .auditableassets-unreviewed-alert {
-    background-color: rgb(var(--tblr-danger-rgb), 0.22);
-    border-color: rgb(var(--tblr-danger-rgb), 0.85);
+    background-color: #7f1d2d;
+    border-color: #ff6677;
+    border-left-width: 6px;
     color: #fff;
+    font-weight: 700;
     box-shadow:
-        0 0 0 1px rgb(var(--tblr-danger-rgb), 0.55),
-        0 0 14px rgb(var(--tblr-danger-rgb), 0.35);
+        0 0 0 2px rgba(255, 102, 119, 0.4),
+        0 0 18px rgba(255, 102, 119, 0.55);
 }
